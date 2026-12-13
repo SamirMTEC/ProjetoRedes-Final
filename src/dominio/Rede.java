@@ -80,6 +80,10 @@ public class Rede {
      */
     public void adicionarEnlace(String origemId, String destinoId,
                                 double latenciaMs, double larguraBandaMbps, boolean ativo) {
+        if (!Double.isFinite(latenciaMs) || latenciaMs < 0
+                || !Double.isFinite(larguraBandaMbps) || larguraBandaMbps <= 0) {
+            throw new IllegalArgumentException("Latência deve ser não negativa e banda deve ser positiva.");
+        }
         if (!equipamentos.containsKey(origemId) || !equipamentos.containsKey(destinoId)) {
             throw new IllegalArgumentException("Origem e destino devem estar cadastrados na rede.");
         }

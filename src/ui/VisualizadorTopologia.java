@@ -2,6 +2,7 @@ package ui;
 
 import dominio.Enlace;
 import dominio.AnaliseImpacto;
+import dominio.AnaliseGrafo;
 import dominio.Equipamento;
 import dominio.Rede;
 import dominio.Status;
@@ -16,7 +17,9 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.SwingUtilities;
 import javax.swing.JTabbedPane;
+import javax.swing.JTable;
 import javax.swing.JTextArea;
+import javax.swing.table.DefaultTableModel;
 import java.awt.BasicStroke;
 import java.awt.BorderLayout;
 import java.awt.Color;
@@ -47,6 +50,10 @@ public class VisualizadorTopologia extends JPanel {
     private final JLabel barraStatus;
     private final JTextArea diagnostico = new JTextArea();
     private final JTextArea historico = new JTextArea();
+    private final JTextArea algoritmos = new JTextArea();
+    private final JTable matriz = new JTable();
+    private final AnaliseGrafo analiseGrafo;
+    private String destinoAlgoritmo;
     private Set<String> pontosCriticos = Set.of();
     private Set<String> semAcesso = Set.of();
 
@@ -57,6 +64,7 @@ public class VisualizadorTopologia extends JPanel {
     public VisualizadorTopologia(Rede rede, JLabel barraStatus) {
         this.rede = rede;
         this.barraStatus = barraStatus;
+        this.analiseGrafo = new AnaliseGrafo(rede);
         setPreferredSize(new Dimension(960, 640));
         setBackground(new Color(245, 247, 250));
 
@@ -72,8 +80,15 @@ public class VisualizadorTopologia extends JPanel {
         historico.setWrapStyleWord(true);
         historico.setFont(new Font("SansSerif", Font.PLAIN, 12));
         historico.setBackground(new Color(245, 247, 250));
+        algoritmos.setEditable(false);
+        algoritmos.setLineWrap(true);
+        algoritmos.setWrapStyleWord(true);
+        algoritmos.setFont(new Font("SansSerif", Font.PLAIN, 12));
+        algoritmos.setBackground(new Color(245, 247, 250));
+        matriz.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
         atualizarDiagnostico();
         atualizarHistorico();
+        atualizarAlgoritmos();
     }
 
     private void atualizarDiagnostico() {
@@ -135,7 +150,77 @@ public class VisualizadorTopologia extends JPanel {
     private void atualizarPainel() {
         atualizarDiagnostico();
         atualizarHistorico();
+        atualizarAlgoritmos();
         repaint();
+    }
+
+    private void definirDestino(String id) {
+        destinoAlgoritmo = id;
+        atualizarAlgoritmos();
+    }
+
+    private void atualizarAlgoritmos() {
+        String origem = rede.obterReferencia();
+        StringBuilder texto = new StringBuilder("ALGORITMOS DO GRAFO\n");
+        if (origem != null) {
+            texto.append("\nBFS desde ").append(origem).append(":\n")
+                    .append(formatarLista(rede.percorrerEmLargura(origem)));
+            texto.append("\n\nDFS desde ").append(origem).append(":\n")
+                    .append(formatarLista(analiseGrafo.percorrerEmProfundidade(origem)));
+            if (destinoAlgoritmo != null) {
+                AnaliseGrafo.Caminho caminho = analiseGrafo.menorCaminho(origem, destinoAlgoritmo);
+                texto.append("\n\nDIJKSTRA até ").append(destinoAlgoritmo).append(":\n");
+                texto.append(caminho.existe()
+                        ? String.join(" → ", caminho.equipamentos())
+                                + String.format(" (%.1f ms)", caminho.latenciaMs())
+                        : "Sem caminho operacional");
+            }
+        }
+        List<Enlace> enlacesRedundantes = analiseGrafo.enlacesRedundantes();
+        texto.append("\n\nCICLO: ").append(enlacesRedundantes.isEmpty() ? "não" : "sim");
+        List<String> redundantes = enlacesRedundantes.stream()
+                .map(e -> e.origem() + " ↔ " + e.destino()).toList();
+        texto.append("\nEnlaces com rota alternativa: ")
+                .append(formatarLista(redundantes));
+        texto.append("\n\nCENTRALIDADE DE INTERMEDIAÇÃO\n")
+                .append("(caminhos mínimos em saltos)\n");
+        analiseGrafo.centralidadeIntermediacao().entrySet().stream()
+                .sorted((a, b) -> {
+                    int c = Double.compare(b.getValue(), a.getValue());
+                    return c != 0 ? c : a.getKey().compareTo(b.getKey());
+                })
+                .forEach(e -> texto.append(e.getKey()).append(": ")
+                        .append(String.format("%.1f", e.getValue())).append('\n'));
+        algoritmos.setText(texto.toString());
+        algoritmos.setCaretPosition(0);
+
+        AnaliseGrafo.MatrizAdjacencia dados = analiseGrafo.matrizAdjacencia();
+        Object[] colunas = new Object[dados.equipamentos().size() + 1];
+        colunas[0] = "Nó";
+        for (int i = 0; i < dados.equipamentos().size(); i++) {
+            colunas[i + 1] = dados.equipamentos().get(i);
+        }
+        Object[][] linhas = new Object[dados.equipamentos().size()][colunas.length];
+        for (int i = 0; i < dados.equipamentos().size(); i++) {
+            linhas[i][0] = dados.equipamentos().get(i);
+            for (int j = 0; j < dados.equipamentos().size(); j++) {
+                double valor = dados.latenciasMs().get(i).get(j);
+                linhas[i][j + 1] = Double.isInfinite(valor) ? "—" : String.format("%.1f", valor);
+            }
+        }
+        matriz.setModel(new DefaultTableModel(linhas, colunas) {
+            @Override
+            public boolean isCellEditable(int linha, int coluna) {
+                return false;
+            }
+        });
+        for (int i = 0; i < matriz.getColumnCount(); i++) {
+            matriz.getColumnModel().getColumn(i).setPreferredWidth(78);
+        }
+    }
+
+    private String formatarLista(List<String> itens) {
+        return itens.isEmpty() ? "nenhum" : String.join(", ", itens);
     }
 
     private void calcularLayoutCircular(int largura, int altura) {
@@ -391,6 +476,12 @@ public class VisualizadorTopologia extends JPanel {
                             .map(Equipamento::getId).sorted().findFirst().orElse(null));
             if (referenciaInicial != null) rede.definirReferencia(referenciaInicial);
             VisualizadorTopologia painel = new VisualizadorTopologia(rede, status);
+            String destinoInicial = rede.listarEquipamentos().stream()
+                    .filter(e -> e.getTipo() == TipoEquipamento.ACCESS_POINT)
+                    .map(Equipamento::getId).sorted().findFirst()
+                    .orElseGet(() -> rede.listarEquipamentos().stream()
+                            .map(Equipamento::getId).sorted().findFirst().orElse(null));
+            painel.definirDestino(destinoInicial);
             List<Enlace> opcoesEnlaces = List.copyOf(rede.listarEnlaces());
             JComboBox<String> seletor = new JComboBox<>();
             for (Enlace enlace : opcoesEnlaces) {
@@ -450,8 +541,19 @@ public class VisualizadorTopologia extends JPanel {
                 if (id == null) return;
                 rede.definirReferencia(id);
                 painel.atualizarDiagnostico();
+                painel.atualizarAlgoritmos();
                 painel.repaint();
                 status.setText(" Referência de acesso: " + id);
+            });
+
+            JComboBox<String> seletorDestino = new JComboBox<>();
+            rede.listarEquipamentos().stream().map(Equipamento::getId).sorted()
+                    .forEach(seletorDestino::addItem);
+            if (destinoInicial != null) seletorDestino.setSelectedItem(destinoInicial);
+            seletorDestino.addActionListener(evento -> {
+                String id = (String) seletorDestino.getSelectedItem();
+                painel.definirDestino(id);
+                status.setText(" Destino do menor caminho: " + id);
             });
 
             JPanel controleEnlace = new JPanel();
@@ -465,16 +567,20 @@ public class VisualizadorTopologia extends JPanel {
             JPanel controleReferencia = new JPanel();
             controleReferencia.add(new JLabel("Referência de acesso:"));
             controleReferencia.add(seletorReferencia);
+            controleReferencia.add(new JLabel("Destino:"));
+            controleReferencia.add(seletorDestino);
             JPanel controles = new JPanel(new GridLayout(3, 1));
             controles.add(controleEnlace);
             controles.add(controleNo);
             controles.add(controleReferencia);
             JPanel lateral = new JPanel(new BorderLayout());
-            lateral.setPreferredSize(new Dimension(270, 640));
+            lateral.setPreferredSize(new Dimension(350, 640));
             lateral.setBorder(BorderFactory.createEmptyBorder(20, 12, 12, 12));
             JTabbedPane abas = new JTabbedPane();
             abas.addTab("Diagnóstico", new JScrollPane(painel.diagnostico));
             abas.addTab("Histórico", new JScrollPane(painel.historico));
+            abas.addTab("Algoritmos", new JScrollPane(painel.algoritmos));
+            abas.addTab("Matriz", new JScrollPane(painel.matriz));
             abas.setSelectedIndex(0);
             lateral.add(abas, BorderLayout.CENTER);
 

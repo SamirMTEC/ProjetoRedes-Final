@@ -1,5 +1,7 @@
 # 🌐 Plataforma de Diagnóstico e Monitoramento de Redes utilizando Grafos
 
+Versão acadêmica final construída a partir do [repositório original da equipe](https://github.com/Rafael-Damasceno/ProjetoRedes). O histórico de commits e os créditos da equipe foram preservados. A demonstração usa uma topologia simulada; não faz monitoramento contínuo de uma rede física.
+
 <p align="center">
   <strong>Uma plataforma para descoberta, representação, monitoramento e diagnóstico de infraestruturas de redes de computadores utilizando estruturas de dados e algoritmos em grafos.</strong>
 </p>
@@ -7,7 +9,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/Java-17%2B-orange?style=for-the-badge&logo=openjdk&logoColor=white" alt="Java 17+"/>
   <img src="https://img.shields.io/badge/Interface-Java%20Swing-blue?style=for-the-badge" alt="Java Swing"/>
-  <img src="https://img.shields.io/badge/Status-Em%20desenvolvimento-yellow?style=for-the-badge" alt="Em desenvolvimento"/>
+  <img src="https://img.shields.io/badge/Status-Vers%C3%A3o%20acad%C3%AAmica-green?style=for-the-badge" alt="Versão acadêmica"/>
   <img src="https://img.shields.io/badge/Projeto-Acadêmico-purple?style=for-the-badge" alt="Projeto acadêmico"/>
 </p>
 
@@ -24,6 +26,7 @@
 - [Arquitetura do Projeto](#-arquitetura-do-projeto)
 - [Como Executar](#-como-executar)
 - [Equipe](#-equipe)
+- [Relatório](RELATORIO.md)
 
 ---
 
@@ -98,14 +101,13 @@ O principal objetivo é desenvolver uma ferramenta capaz de representar e analis
 - [x] Detecção automática de pontos únicos de falha após cada alteração da topologia.
 - [x] Análise de equipamentos e setores sem acesso a uma referência selecionável.
 - [x] Histórico persistente de falhas, restaurações, cadastros e remoções, com afetados e recuperados.
+- [x] DFS, Dijkstra, matriz de adjacência, centralidade e detecção de ciclos e redundância.
 
-### Planejadas
+### Evoluções possíveis
 
-- [ ] Implementação de DFS (BFS já implementado).
-- [ ] Implementação do algoritmo de Dijkstra.
-- [ ] Cálculo de centralidade de intermediação (*Betweenness Centrality*).
-- [ ] Detecção de ciclos e redundância.
-- [ ] Comparação entre listas e matrizes de adjacência.
+- Suporte a enlaces direcionados quando a comunicação tiver sentidos diferentes.
+- Coleta contínua de estado e descoberta real de enlaces por protocolos de rede.
+- Fila específica de eventos críticos, além da fila de equipamentos existente.
 
 ---
 
@@ -133,11 +135,11 @@ Estrutura responsável pelo armazenamento e pela consulta eficiente de equipamen
 
 **Min-Heap (`MinHeap<T>`)**
 
-Fila de prioridade binária utilizada para organizar equipamentos e eventos de acordo com sua prioridade.
+Fila de prioridade binária utilizada para organizar os equipamentos de acordo com a prioridade cadastrada e, em Dijkstra, os próximos nós pela menor latência acumulada.
 
 - Inserção com complexidade O(log n).
 - Remoção do elemento prioritário com complexidade O(log n).
-- Auxilia no gerenciamento de eventos críticos.
+- É usada na demonstração da fila de equipamentos e no cálculo de caminhos.
 
 **Grafo por Lista de Adjacências**
 
@@ -150,6 +152,10 @@ Os enlaces armazenam informações como:
 - Latência (ms);
 - Largura de banda (Mbps);
 - Estado do enlace (ativo/inativo).
+
+**Matriz de Adjacência**
+
+A aba **Matriz** apresenta a latência entre pares de equipamentos disponíveis. `—` indica que não existe enlace operacional direto. O [relatório](RELATORIO.md) compara o custo de memória e de consulta da matriz com a lista.
 
 ---
 
@@ -171,20 +177,20 @@ O desenvolvimento está organizado em etapas, permitindo a evolução gradual da
 
 ### Entrega 2 - Algoritmos e Diagnóstico
 
-<sub><strong>STATUS: EM DESENVOLVIMENTO</strong></sub>
+<sub><strong>STATUS: CONCLUÍDA PARA A TOPOLOGIA BIDIRECIONAL</strong></sub>
 
-- [ ] Suporte a grafos direcionados e não direcionados.
-- [ ] Implementação de matriz de adjacência.
-- [ ] Implementação de DFS (BFS já implementado).
-- [ ] Implementação de Dijkstra.
+- [x] Grafo não direcionado; alternativa direcionada discutida no relatório.
+- [x] Matriz de adjacência para comparação.
+- [x] BFS e DFS.
+- [x] Dijkstra com latência como peso.
 - [x] Identificação de componentes conexos.
 - [x] Detecção de pontos únicos de falha.
-- [ ] Análise de centralidade.
-- [ ] Detecção de ciclos e redundância.
+- [x] Centralidade de intermediação por número de saltos.
+- [x] Detecção de ciclos e enlaces com caminho alternativo.
 
 ### Entrega 3 - Simulação e Monitoramento Avançado
 
-<sub><strong>STATUS: EM DESENVOLVIMENTO</strong></sub>
+<sub><strong>STATUS: CONCLUÍDA PARA A SIMULAÇÃO</strong></sub>
 
 - [x] Simulação de falhas em equipamentos.
 - [x] Simulação de interrupções em enlaces.
@@ -207,6 +213,7 @@ ProjetoRedes/
 │   ├── Main.java
 │   │
 │   ├── dominio/
+│   │   ├── AnaliseGrafo.java
 │   │   ├── AnaliseImpacto.java
 │   │   ├── DescobertaRede.java
 │   │   ├── Enlace.java
@@ -224,11 +231,13 @@ ProjetoRedes/
 │       └── VisualizadorTopologia.java
 │
 ├── tests/
+│   ├── AnaliseGrafoTest.java
 │   ├── AnaliseConectividadeTest.java
 │   ├── ImpactoHistoricoTest.java
 │   └── PontosUnicosDeFalhaTest.java
 │
-└── README.md
+├── README.md
+└── RELATORIO.md
 ```
 
 ### Responsabilidade dos pacotes
@@ -244,6 +253,7 @@ ProjetoRedes/
 
 | Classe | Descrição |
 |:---|:---|
+| `AnaliseGrafo` | DFS, Dijkstra, matriz, ciclos, redundância e centralidade. |
 | `Equipamento` | Representa os vértices da topologia. |
 | `Enlace` | Representa as conexões entre equipamentos. |
 | `Rede` | Gerencia a topologia e integra as estruturas de dados. |
@@ -267,13 +277,13 @@ Antes de executar o projeto, certifique-se de possuir:
 ### 1. Clone o repositório
 
 ```bash
-git clone https://github.com/Rafael-Damasceno/ProjetoRedes.git
+git clone https://github.com/SamirMTEC/ProjetoRedes-Final.git
 ```
 
 ### 2. Acesse a pasta do projeto
 
 ```bash
-cd ProjetoRedes
+cd ProjetoRedes-Final
 ```
 
 ### 3. Compile a aplicação
@@ -297,6 +307,12 @@ javac -d bin (Get-ChildItem src -Recurse -Filter *.java).FullName
 java -cp bin Main
 ```
 
+Para executar somente a demonstração no terminal:
+
+```bash
+java -cp bin Main --console
+```
+
 Na janela, selecione um enlace e clique em **Interromper / restaurar enlace**. O painel à direita mostra os componentes conexos calculados por BFS. Para observar a separação da rede simulada, interrompa `RTR-01 ↔ SW-06`: `SW-06` e `AP-04` formam um segundo grupo. Clique novamente para restaurar.
 
 Para simular a falha de um equipamento, selecione um nó e clique em **Desativar / reativar nó**. O nó fica vermelho, seus enlaces deixam de operar e o painel recalcula os grupos. Por exemplo, desativar `SW-06` isola `AP-04`; clique novamente para restaurar o estado anterior do nó.
@@ -308,6 +324,8 @@ Selecione uma **referência de acesso** na parte superior da janela. O padrão d
 Ao desativar `SW-06`, `AP-04` perde acesso a `RTR-01`; o painel mostra `AP-04` e `SW-06` como afetados e o `Setor B` como setor afetado. Se a referência escolhida ficar offline, todos os equipamentos ficam sem acesso a ela.
 
 A aba **Histórico** registra falhas, restaurações e alterações de cadastro e topologia com data, hora, equipamentos que **acabaram de perder acesso**, setores correspondentes e equipamentos recuperados. A descoberta inicial da rede simulada ocorre antes da escolha da referência e não gera eventos de cadastro. O arquivo `data/historico.txt` é mantido entre execuções locais e não é enviado ao GitHub. A topologia simulada é recriada ao abrir o programa; o histórico guarda os eventos anteriores.
+
+Na aba **Algoritmos**, escolha a referência e o destino para ver BFS, DFS, menor caminho por latência, ciclos, enlaces redundantes e centralidade. A aba **Matriz** mostra as latências dos enlaces operacionais. A centralidade usa caminhos mínimos em **saltos**; Dijkstra usa **milissegundos**. Essa diferença é intencional e está explicada no [relatório](RELATORIO.md).
 
 ### Como são encontrados os pontos únicos de falha
 
@@ -322,10 +340,11 @@ Na topologia inicial, `RTR-01` e `SW-06` são pontos únicos de falha. Eles apar
 Após compilar a aplicação:
 
 ```bash
-javac -cp bin -d bin tests/AnaliseConectividadeTest.java tests/PontosUnicosDeFalhaTest.java tests/ImpactoHistoricoTest.java
+javac -cp bin -d bin tests/AnaliseConectividadeTest.java tests/PontosUnicosDeFalhaTest.java tests/ImpactoHistoricoTest.java tests/AnaliseGrafoTest.java
 java -cp bin AnaliseConectividadeTest
 java -cp bin PontosUnicosDeFalhaTest
 java -cp bin ImpactoHistoricoTest
+java -cp bin AnaliseGrafoTest
 ```
 
 ### Executando pelo VS Code

@@ -1,4 +1,5 @@
 import dominio.DescobertaRede;
+import dominio.AnaliseGrafo;
 import dominio.Equipamento;
 import dominio.Rede;
 import dominio.Status;
@@ -10,7 +11,7 @@ import java.util.Comparator;
 import java.nio.file.Path;
 
 /**
- * Demonstracao do escopo: descoberta + modelo + tabela hash + min-heap + topologia grafica.
+ * Demonstra descoberta, estruturas de dados, algoritmos e topologia grafica.
  */
 public class Main {
     public static void main(String[] args) {
@@ -20,6 +21,7 @@ public class Main {
         DescobertaRede descoberta = new DescobertaRede();
         descoberta.descobrirSimulado(rede);
         descoberta.descobrirEnlacesSimulados(rede);
+        rede.definirReferencia("RTR-01");
 
         System.out.println("\n=== Equipamentos cadastrados (tabela hash) ===");
         for (Equipamento e : rede.listarEquipamentos()) {
@@ -41,17 +43,32 @@ public class Main {
             System.out.println("  " + rede.buscarEquipamento("SV-03"));
         }
 
-        // 4. Abre a janela grafica interativa da topologia
-        VisualizadorTopologia.exibir(rede);
+        // 4. Resumo reproduzível dos algoritmos para a apresentação.
+        AnaliseGrafo analise = new AnaliseGrafo(rede);
+        System.out.println("\n=== Diagnóstico por grafos ===");
+        System.out.println("BFS: " + rede.percorrerEmLargura("RTR-01"));
+        System.out.println("DFS: " + analise.percorrerEmProfundidade("RTR-01"));
+        AnaliseGrafo.Caminho caminho = analise.menorCaminho("RTR-01", "AP-04");
+        System.out.println("Menor caminho até AP-04: " + caminho.equipamentos()
+                + " | latência: " + caminho.latenciaMs() + " ms");
+        System.out.println("Componentes: " + rede.componentesConexos());
+        System.out.println("Pontos únicos de falha: " + rede.pontosUnicosDeFalha());
+        System.out.println("Centralidade: " + analise.centralidadeIntermediacao());
+        System.out.println("Possui ciclo ativo? " + analise.possuiCiclo());
 
-        // 5. Fila de prioridade (min-heap): menor prioridade primeiro
+        // 5. Abre a janela, exceto quando solicitado apenas o resumo no terminal.
+        if (args.length == 0 || !"--console".equals(args[0])) {
+            VisualizadorTopologia.exibir(rede);
+        }
+
+        // 6. Fila de prioridade (min-heap): menor prioridade primeiro
         System.out.println("\n=== Processamento por prioridade (min-heap) ===");
         while (rede.tamanhoFilaPrioridade() > 0) {
             Equipamento prox = rede.proximoPorPrioridade();
             System.out.println("  -> " + prox);
         }
 
-        // 6. MinHeap e TabelaHash usados diretamente (exemplos avulsos)
+        // 7. MinHeap e TabelaHash usados diretamente (exemplos avulsos)
         System.out.println("\n=== TabelaHash direta (nomes de setores) ===");
         TabelaHash<String, Integer> setores = new TabelaHash<>();
         setores.put("Backbone", 3);
