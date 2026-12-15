@@ -12,6 +12,7 @@ target/
 *.log
 hs_err_pid*
 data/historico.txt
+data/historico-web.txt
 
 # Configuracoes locais de IDEs (VS Code / Eclipse / IntelliJ)
 .vscode/

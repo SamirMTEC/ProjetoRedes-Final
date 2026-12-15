@@ -266,7 +266,22 @@ ProjetoRedes/
 
 ## 💻 Como Executar
 
-### Pré-requisitos
+### No navegador local
+
+Na raiz do projeto, compile e inicie o servidor HTTP incluído no Java:
+
+```powershell
+javac -d bin (Get-ChildItem src -Recurse -Filter *.java).FullName
+java -cp bin web.ServidorLocal
+```
+
+Abra `http://localhost:8080` no navegador. A página usa a mesma classe `Rede` e os mesmos algoritmos da interface Swing. Ela permite interromper/restaurar enlaces e desativar/reativar nós; o diagnóstico e o histórico são atualizados após cada ação. O servidor atende apenas em `127.0.0.1`, no próprio computador. Para parar, pressione `Ctrl+C` no terminal. A porta pode ser alterada com `java -cp bin web.ServidorLocal 8081`.
+
+O histórico desta interface é salvo em `data/historico-web.txt`. Ao reiniciar o servidor, a topologia simulada volta ao estado inicial.
+
+### Interface desktop
+
+#### Pré-requisitos
 
 Antes de executar o projeto, certifique-se de possuir:
 
@@ -274,19 +289,19 @@ Antes de executar o projeto, certifique-se de possuir:
 - IDE de sua preferência (opcional);
 - Terminal PowerShell, CMD ou Bash.
 
-### 1. Clone o repositório
+#### 1. Clone o repositório
 
 ```bash
 git clone https://github.com/SamirMTEC/ProjetoRedes-Final.git
 ```
 
-### 2. Acesse a pasta do projeto
+#### 2. Acesse a pasta do projeto
 
 ```bash
 cd ProjetoRedes-Final
 ```
 
-### 3. Compile a aplicação
+#### 3. Compile a aplicação
 
 Na raiz do projeto, execute:
 
@@ -301,7 +316,7 @@ New-Item -ItemType Directory -Path bin -Force | Out-Null
 javac -d bin (Get-ChildItem src -Recurse -Filter *.java).FullName
 ```
 
-### 4. Execute o programa
+#### 4. Execute o programa
 
 ```bash
 java -cp bin Main

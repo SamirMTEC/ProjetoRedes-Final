@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rede Campus | Simulação de grafos</title>
+  <style>
+    :root { font-family: Arial, sans-serif; color: #172033; background: #f3f6fb; }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    header { background: #14243b; color: white; padding: 22px max(24px, calc((100vw - 1380px)/2)); }
+    h1 { margin: 0 0 5px; font-size: 24px; }
+    header p { margin: 0; color: #c3d0e2; }
+    main { max-width: 1380px; margin: auto; padding: 22px; display: grid; grid-template-columns: minmax(550px, 2fr) minmax(290px, 1fr); gap: 18px; }
+    .card { background: white; border: 1px solid #dce3ed; border-radius: 12px; box-shadow: 0 3px 10px #1b345010; padding: 18px; }
+    h2 { margin: 0 0 14px; font-size: 18px; }
+    .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px; }
+    label { font-weight: bold; font-size: 14px; }
+    select, button { padding: 9px 11px; border-radius: 7px; font-size: 14px; }
+    select { border: 1px solid #b8c5d6; background: white; }
+    button { border: 0; background: #1757a6; color: white; cursor: pointer; }
+    button:hover { background: #0e427f; }
+    button:disabled { background: #94a3b8; cursor: wait; }
+    #aviso { min-height: 20px; color: #23517b; font-size: 13px; }
+    svg { width: 100%; height: auto; background: #f8faff; border-radius: 8px; border: 1px solid #e4ebf4; }
+    .edge { stroke: #71839b; stroke-width: 3; }
+    .edge.off { stroke: #dc3942; stroke-dasharray: 8 6; }
+    .edge.node-off { stroke: #abb7c8; stroke-dasharray: 8 6; }
+    .node { stroke: white; stroke-width: 3; }
+    .node.ONLINE { fill: #31844b; }
+    .node.DEGRADADO { fill: #ee8e21; }
+    .node.OFFLINE { fill: #c43743; }
+    .outline { fill: none; stroke-width: 4; }
+    .outline.critical { stroke: #e6b637; }
+    .outline.affected { stroke: #7c3aed; }
+    .id { font-size: 15px; font-weight: bold; fill: #1c2b41; text-anchor: middle; }
+    .type { font-size: 14px; font-weight: bold; fill: white; text-anchor: middle; dominant-baseline: central; }
+    .small { font-size: 12px; fill: #5f6c80; text-anchor: middle; }
+    .edge-label { font-size: 12px; font-weight: bold; fill: #415169; text-anchor: middle; paint-order: stroke; stroke: #f8faff; stroke-width: 4; }
+    .legend { display: flex; flex-wrap: wrap; gap: 14px; color: #495a70; font-size: 13px; margin-top: 12px; }
+    .dot { display: inline-block; width: 11px; height: 11px; border-radius: 50%; margin-right: 4px; }
+    .right { display: grid; gap: 18px; align-content: start; }
+    .stat { margin: 10px 0; line-height: 1.45; }
+    .stat strong { display: block; color: #3a4d67; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+    ol { margin: 8px 0 0; padding-left: 22px; }
+    li { margin: 5px 0; }
+    #historico { max-height: 180px; overflow: auto; font-size: 13px; line-height: 1.5; }
+    .note { color: #65758d; font-size: 13px; }
+    @media (max-width: 900px) { main { grid-template-columns: 1fr; padding: 12px; } }
+    @media (max-width: 600px) { .controls { align-items: stretch; } select, button { width: 100%; } }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Rede Campus</h1>
+    <p>Simulação de falhas e diagnóstico por grafos</p>
+  </header>
+  <main>
+    <section class="card">
+      <h2>Topologia</h2>
+      <div class="controls">
+        <label for="no">Nó</label><select id="no"></select><button id="alternar-no">Desativar nó</button>
+        <label for="enlace">Enlace</label><select id="enlace"></select><button id="alternar-enlace">Interromper enlace</button>
+      </div>
+      <div id="aviso" aria-live="polite"></div>
+      <svg id="grafo" viewBox="0 0 860 560" role="img" aria-label="Grafo da rede simulada"></svg>
+      <div class="legend">
+        <span><i class="dot" style="background:#31844b"></i>Online</span>
+        <span><i class="dot" style="background:#ee8e21"></i>Degradado</span>
+        <span><i class="dot" style="background:#c43743"></i>Offline</span>
+        <span>Contorno amarelo: ponto crítico</span><span>Contorno roxo: sem acesso</span>
+      </div>
+    </section>
+    <div class="right">
+      <section class="card"><h2>Diagnóstico automático</h2><div id="diagnostico"></div></section>
+      <section class="card"><h2>Algoritmos</h2><div id="algoritmos"></div></section>
+      <section class="card"><h2>Histórico</h2><div id="historico"></div></section>
+    </div>
+  </main>
+  <script>
+    const posicoes = {
+      'RTR-01': [250, 280], 'FW-05': [250, 90], 'SV-03': [250, 470],
+      'SW-02': [510, 125], 'SW-06': [510, 325], 'AP-04': [755, 325]
+    };
+    const tipos = {ROTEADOR: 'RTR', SWITCH: 'SW', SERVIDOR: 'SRV',
+      ACCESS_POINT: 'AP', FIREWALL: 'FW'};
+    const ns = 'http://www.w3.org/2000/svg';
+    let estado;
+
+    function svg(tag, atributos, texto) {
+      const elemento = document.createElementNS(ns, tag);
+      for (const [chave, valor] of Object.entries(atributos)) elemento.setAttribute(chave, valor);
+      if (texto !== undefined) elemento.textContent = texto;
+      return elemento;
+    }
+
+    function linha(rotulo, valor) {
+      const div = document.createElement('div');
+      div.className = 'stat';
+      const titulo = document.createElement('strong');
+      titulo.textContent = rotulo;
+      div.append(titulo, document.createTextNode(valor));
+      return div;
+    }
+
+    function mostrarLista(lista) { return lista.length ? lista.join(', ') : 'nenhum'; }
+
+    function desenharGrafo(dados) {
+      const grafo = document.querySelector('#grafo');
+      grafo.replaceChildren();
+      for (const enlace of dados.enlaces) {
+        const a = posicoes[enlace.origem], b = posicoes[enlace.destino];
+        if (!a || !b) continue;
+        const classe = enlace.operacional ? 'edge' : enlace.ativo ? 'edge node-off' : 'edge off';
+        grafo.append(svg('line', {x1:a[0], y1:a[1], x2:b[0], y2:b[1], class:classe}));
+        const rotulo = enlace.operacional ? enlace.latencia + ' ms' : enlace.ativo ? 'NÓ OFFLINE' : 'INATIVO';
+        grafo.append(svg('text', {x:(a[0]+b[0])/2, y:(a[1]+b[1])/2-8, class:'edge-label'}, rotulo));
+      }
+      for (const no of dados.equipamentos) {
+        const p = posicoes[no.id];
+        if (!p) continue;
+        if (dados.semAcesso.includes(no.id))
+          grafo.append(svg('circle', {cx:p[0], cy:p[1], r:36, class:'outline affected'}));
+        if (dados.pontosCriticos.includes(no.id))
+          grafo.append(svg('circle', {cx:p[0], cy:p[1], r:32, class:'outline critical'}));
+        grafo.append(svg('circle', {cx:p[0], cy:p[1], r:27, class:'node ' + no.status}));
+        grafo.append(svg('text', {x:p[0], y:p[1]+1, class:'type'}, tipos[no.tipo] || 'EQP'));
+        grafo.append(svg('text', {x:p[0], y:p[1]+50, class:'id'}, no.id));
+        grafo.append(svg('text', {x:p[0], y:p[1]+66, class:'small'}, no.setor));
+      }
+    }
+
+    function atualizarSeletores(dados) {
+      const no = document.querySelector('#no'), enlace = document.querySelector('#enlace');
+      const noAnterior = no.value, enlaceAnterior = enlace.value;
+      no.replaceChildren(...dados.equipamentos.map(e => new Option(e.id + ' (' + e.status + ')', e.id)));
+      enlace.replaceChildren(...dados.enlaces.map(e =>
+        new Option(e.origem + ' ↔ ' + e.destino + (e.ativo ? '' : ' (inativo)'), e.chave)));
+      if (dados.equipamentos.some(e => e.id === noAnterior)) no.value = noAnterior;
+      if (dados.enlaces.some(e => e.chave === enlaceAnterior)) enlace.value = enlaceAnterior;
+      const selecionado = dados.equipamentos.find(e => e.id === no.value);
+      document.querySelector('#alternar-no').textContent = selecionado?.status === 'OFFLINE'
+        ? 'Reativar nó' : 'Desativar nó';
+      const enlaceSelecionado = dados.enlaces.find(e => e.chave === enlace.value);
+      document.querySelector('#alternar-enlace').textContent = enlaceSelecionado?.ativo
+        ? 'Interromper enlace' : 'Restaurar enlace';
+    }
+
+    function apresentar(dados) {
+      estado = dados;
+      atualizarSeletores(dados);
+      desenharGrafo(dados);
+      const diagnostico = document.querySelector('#diagnostico');
+      diagnostico.replaceChildren(
+        linha('Componentes conexos', String(dados.componentes.length)),
+        ...dados.componentes.map((grupo, i) => linha('Grupo ' + (i+1), mostrarLista(grupo))),
+        linha('Nós offline', mostrarLista(dados.equipamentos.filter(e => e.status === 'OFFLINE').map(e => e.id))),
+        linha('Pontos únicos de falha', mostrarLista(dados.pontosCriticos)),
+        linha('Sem acesso a RTR-01', mostrarLista(dados.semAcesso)),
+        linha('Setores afetados', mostrarLista(dados.setoresAfetados))
+      );
+      const algoritmos = document.querySelector('#algoritmos');
+      algoritmos.replaceChildren(
+        linha('BFS desde RTR-01', mostrarLista(dados.bfs)),
+        linha('DFS desde RTR-01', mostrarLista(dados.dfs)),
+        linha('Menor caminho até AP-04', dados.caminho.length
+          ? dados.caminho.join(' → ') + ' (' + dados.latencia + ' ms)' : 'sem caminho operacional')
+      );
+      const historico = document.querySelector('#historico');
+      historico.replaceChildren(...dados.historico.slice(-8).reverse().map(item => {
+        const p = document.createElement('p'); p.textContent = item; return p;
+      }));
+      if (!dados.historico.length) historico.textContent = 'Nenhuma alteração registrada.';
+    }
+
+    async function carregar() {
+      const resposta = await fetch('/api/estado');
+      if (!resposta.ok) throw new Error('Não foi possível carregar a simulação.');
+      apresentar(await resposta.json());
+    }
+
+    async function alternar(caminho, mensagem) {
+      const botaoNo = document.querySelector('#alternar-no');
+      const botaoEnlace = document.querySelector('#alternar-enlace');
+      botaoNo.disabled = botaoEnlace.disabled = true;
+      try {
+        const resposta = await fetch(caminho, {method:'POST'});
+        const dados = await resposta.json();
+        if (!resposta.ok) throw new Error(dados.erro || 'Falha na simulação.');
+        apresentar(dados);
+        document.querySelector('#aviso').textContent = mensagem;
+      } catch (erro) {
+        document.querySelector('#aviso').textContent = erro.message;
+      } finally {
+        botaoNo.disabled = botaoEnlace.disabled = false;
+      }
+    }
+
+    document.querySelector('#no').addEventListener('change', () => atualizarSeletores(estado));
+    document.querySelector('#enlace').addEventListener('change', () => atualizarSeletores(estado));
+    document.querySelector('#alternar-no').addEventListener('click', () => {
+      const id = document.querySelector('#no').value;
+      const eraOffline = estado.equipamentos.find(e => e.id === id).status === 'OFFLINE';
+      alternar('/api/nos/' + encodeURIComponent(id), 'Nó ' + id + (eraOffline ? ' reativado.' : ' desativado.'));
+    });
+    document.querySelector('#alternar-enlace').addEventListener('click', () => {
+      const chave = document.querySelector('#enlace').value;
+      const e = estado.enlaces.find(item => item.chave === chave);
+      alternar('/api/enlaces/' + encodeURIComponent(e.origem) + '/' + encodeURIComponent(e.destino),
+        'Enlace ' + e.origem + ' ↔ ' + e.destino
+        + (e.ativo ? ' interrompido.' : ' restaurado.'));
+    });
+    carregar().catch(erro => document.querySelector('#aviso').textContent = erro.message);
+  </script>
+</body>
+</html>
