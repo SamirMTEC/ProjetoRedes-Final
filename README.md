@@ -203,10 +203,12 @@ O desenvolvimento está organizado em etapas, permitindo a evolução gradual da
 
 ## 🏗️ Arquitetura do Projeto
 
-A aplicação está organizada em três pacotes principais, separando as responsabilidades de domínio, estruturas de dados e interface gráfica.
+A aplicação está organizada em quatro pacotes principais, separando domínio, estruturas de dados, interface Swing e servidor local. Veja o [diagrama UML da arquitetura](docs/arquitetura-uml.md) para as classes e suas relações.
+
+![Arquitetura do sistema](docs/arquitetura-uml.svg)
 
 ```text
-ProjetoRedes/
+ProjetoRedes-Final/
 │
 ├── src/
 │   │
@@ -227,8 +229,18 @@ ProjetoRedes/
 │   │   ├── MinHeap.java
 │   │   └── TabelaHash.java
 │   │
-│   └── ui/
-│       └── VisualizadorTopologia.java
+│   ├── ui/
+│   │   └── VisualizadorTopologia.java
+│   └── web/
+│       └── ServidorLocal.java
+│
+├── web/
+│   └── index.html
+├── docs/
+│   ├── arquitetura-uml.md
+│   ├── arquitetura-uml.svg
+│   ├── arquitetura-uml.png
+│   └── gerar_arquitetura.py
 │
 ├── tests/
 │   ├── AnaliseGrafoTest.java
@@ -247,6 +259,7 @@ ProjetoRedes/
 | `dominio` | Modelagem dos equipamentos, enlaces, descoberta e gerenciamento da rede. |
 | `estruturas` | Implementações próprias das estruturas de dados utilizadas. |
 | `ui` | Interface gráfica e visualização interativa da topologia. |
+| `web` | Servidor HTTP local que oferece a mesma simulação no navegador. |
 | `Main.java` | Ponto de entrada e demonstração do funcionamento da aplicação. |
 
 ### Principais classes
@@ -261,6 +274,7 @@ ProjetoRedes/
 | `TabelaHash` | Implementação própria de uma tabela de dispersão. |
 | `MinHeap` | Implementação própria de uma fila de prioridade. |
 | `VisualizadorTopologia` | Exibe graficamente a infraestrutura. |
+| `ServidorLocal` | Disponibiliza a simulação em `localhost`. |
 
 ---
 
